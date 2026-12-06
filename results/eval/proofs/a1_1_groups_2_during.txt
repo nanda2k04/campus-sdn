@@ -1,0 +1,7 @@
+OFPST_GROUP_DESC reply (OF1.3) (xid=0x2):
+ group_id=17,type=ff,bucket=watch_port:1,actions=output:1,bucket=watch_port:2,actions=output:2
+ group_id=23,type=ff,bucket=watch_port:1,actions=output:1,bucket=watch_port:2,actions=output:2
+ group_id=9,type=ff,bucket=watch_port:1,actions=output:1,bucket=watch_port:2,actions=output:2
+ group_id=5,type=ff,bucket=watch_port:1,actions=output:1,bucket=watch_port:2,actions=output:2
+ group_id=28,type=ff,bucket=watch_port:1,actions=output:1,bucket=watch_port:2,actions=output:2
+ group_id=36,type=ff,bucket=watch_port:1,actions=output:1,bucket=watch_port:2,actions=output:2

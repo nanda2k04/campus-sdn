@@ -1,0 +1,483 @@
+{
+  "trials_per_scenario": 20,
+  "total_trials": 103,
+  "controller": {
+    "samples": 2233,
+    "found": true,
+    "cpu_avg": 2.7,
+    "cpu_max": 77.9,
+    "rss_avg_mb": 63.1,
+    "rss_max_mb": 63.5
+  },
+  "flows_total": 2238,
+  "flows_per_bridge": {
+    "a1_1": 43,
+    "a1_2": 43,
+    "a1_3": 43,
+    "a1_4": 43,
+    "a1_5": 43,
+    "a1_6": 43,
+    "a2_1": 43,
+    "a2_2": 43,
+    "a2_3": 43,
+    "a2_4": 43,
+    "a2_5": 43,
+    "a2_6": 43,
+    "a3_1": 43,
+    "a3_2": 43,
+    "a3_3": 43,
+    "a3_4": 43,
+    "a3_5": 43,
+    "a3_6": 43,
+    "a4_1": 43,
+    "a4_2": 43,
+    "a4_3": 43,
+    "a4_4": 43,
+    "a4_5": 43,
+    "a4_6": 43,
+    "a5_1": 43,
+    "a5_2": 43,
+    "a5_3": 43,
+    "a5_4": 43,
+    "a5_5": 43,
+    "a5_6": 43,
+    "a6_1": 43,
+    "a6_2": 43,
+    "a6_3": 43,
+    "a6_4": 43,
+    "a6_5": 43,
+    "a6_6": 43,
+    "c1": 48,
+    "c2": 40,
+    "c3": 46,
+    "c4": 40,
+    "d1a": 46,
+    "d1b": 40,
+    "d2a": 46,
+    "d2b": 40,
+    "d3a": 46,
+    "d3b": 40,
+    "d4a": 46,
+    "d4b": 40,
+    "d5a": 46,
+    "d5b": 40,
+    "d6a": 46,
+    "d6b": 40
+  },
+  "resources_csv": "results/eval/resources.csv",
+  "proofs": [
+    "results/eval/proofs/a1_1_groups_steady.txt",
+    "results/eval/proofs/a1_1_flows_steady.txt",
+    "results/eval/proofs/d1a_groups_steady.txt",
+    "results/eval/proofs/d1a_flows_steady.txt",
+    "results/eval/proofs/c1_groups_steady.txt",
+    "results/eval/proofs/c1_flows_steady.txt"
+  ],
+  "oneway_forward_outage_ms": {
+    "access_uplink_ff": {
+      "n": 5,
+      "mean": 33.26,
+      "median": 33.4,
+      "p95": 35.84,
+      "std": 2.61,
+      "ci95": 2.29,
+      "min": 29.8,
+      "max": 35.9
+    },
+    "dist_core_ff": {
+      "n": 5,
+      "mean": 30.54,
+      "median": 30.9,
+      "p95": 32.54,
+      "std": 1.9,
+      "ci95": 1.66,
+      "min": 27.8,
+      "max": 32.8
+    },
+    "core_dist_ff": {
+      "n": 5,
+      "mean": 31.4,
+      "median": 30.4,
+      "p95": 36.24,
+      "std": 3.57,
+      "ci95": 3.13,
+      "min": 29.2,
+      "max": 37.7
+    }
+  },
+  "scenarios": {
+    "baseline": {
+      "mechanism": "none",
+      "trials": 3,
+      "outage_ms": {
+        "n": 3,
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "packet_loss": {
+        "n": 3,
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "loss_pct": {
+        "n": 3,
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "detection_ms": {
+        "n": 0
+      },
+      "reroute_ms": {
+        "n": 0
+      },
+      "affected_flows": {
+        "n": 0
+      }
+    },
+    "access_uplink_ff": {
+      "mechanism": "local_ff",
+      "trials": 20,
+      "outage_ms": {
+        "n": 20,
+        "mean": 37.0,
+        "median": 40.0,
+        "p95": 41.0,
+        "std": 9.79,
+        "ci95": 4.29,
+        "min": 20.0,
+        "max": 60.0
+      },
+      "packet_loss": {
+        "n": 20,
+        "mean": 1.85,
+        "median": 2.0,
+        "p95": 2.05,
+        "std": 0.49,
+        "ci95": 0.21,
+        "min": 1.0,
+        "max": 3.0
+      },
+      "loss_pct": {
+        "n": 20,
+        "mean": 0.46,
+        "median": 0.5,
+        "p95": 0.51,
+        "std": 0.12,
+        "ci95": 0.05,
+        "min": 0.25,
+        "max": 0.75
+      },
+      "detection_ms": {
+        "n": 20,
+        "mean": 26.78,
+        "median": 25.3,
+        "p95": 33.78,
+        "std": 3.69,
+        "ci95": 1.62,
+        "min": 23.4,
+        "max": 35.2
+      },
+      "reroute_ms": {
+        "n": 20,
+        "mean": 12.53,
+        "median": 13.0,
+        "p95": 15.31,
+        "std": 2.48,
+        "ci95": 1.08,
+        "min": 7.8,
+        "max": 15.4
+      },
+      "affected_flows": {
+        "n": 20,
+        "mean": 59.8,
+        "median": 61.0,
+        "p95": 67.1,
+        "std": 5.54,
+        "ci95": 2.43,
+        "min": 49.0,
+        "max": 69.0
+      },
+      "recovery_success_rate": 100.0,
+      "rerouted_pct": 100.0
+    },
+    "dist_core_ff": {
+      "mechanism": "local_ff",
+      "trials": 20,
+      "outage_ms": {
+        "n": 20,
+        "mean": 16.0,
+        "median": 20.0,
+        "p95": 21.0,
+        "std": 10.46,
+        "ci95": 4.59,
+        "min": 0.0,
+        "max": 40.0
+      },
+      "packet_loss": {
+        "n": 20,
+        "mean": 0.8,
+        "median": 1.0,
+        "p95": 1.05,
+        "std": 0.52,
+        "ci95": 0.23,
+        "min": 0.0,
+        "max": 2.0
+      },
+      "loss_pct": {
+        "n": 20,
+        "mean": 0.2,
+        "median": 0.25,
+        "p95": 0.26,
+        "std": 0.13,
+        "ci95": 0.06,
+        "min": 0.0,
+        "max": 0.5
+      },
+      "detection_ms": {
+        "n": 18,
+        "mean": 25.89,
+        "median": 25.2,
+        "p95": 28.93,
+        "std": 2.72,
+        "ci95": 1.25,
+        "min": 23.7,
+        "max": 35.9
+      },
+      "reroute_ms": {
+        "n": 18,
+        "mean": 17.35,
+        "median": 16.95,
+        "p95": 19.1,
+        "std": 1.35,
+        "ci95": 0.62,
+        "min": 15.6,
+        "max": 20.8
+      },
+      "affected_flows": {
+        "n": 20,
+        "mean": 62.85,
+        "median": 72.0,
+        "p95": 79.0,
+        "std": 22.32,
+        "ci95": 9.78,
+        "min": 0.0,
+        "max": 79.0
+      },
+      "recovery_success_rate": 100.0,
+      "rerouted_pct": 100.0
+    },
+    "core_dist_ff": {
+      "mechanism": "local_ff",
+      "trials": 20,
+      "outage_ms": {
+        "n": 20,
+        "mean": 22.0,
+        "median": 20.0,
+        "p95": 40.0,
+        "std": 8.94,
+        "ci95": 3.92,
+        "min": 0.0,
+        "max": 40.0
+      },
+      "packet_loss": {
+        "n": 20,
+        "mean": 1.1,
+        "median": 1.0,
+        "p95": 2.0,
+        "std": 0.45,
+        "ci95": 0.2,
+        "min": 0.0,
+        "max": 2.0
+      },
+      "loss_pct": {
+        "n": 20,
+        "mean": 0.28,
+        "median": 0.25,
+        "p95": 0.5,
+        "std": 0.11,
+        "ci95": 0.05,
+        "min": 0.0,
+        "max": 0.5
+      },
+      "detection_ms": {
+        "n": 19,
+        "mean": 25.31,
+        "median": 24.4,
+        "p95": 29.6,
+        "std": 3.05,
+        "ci95": 1.37,
+        "min": 18.8,
+        "max": 35.0
+      },
+      "reroute_ms": {
+        "n": 19,
+        "mean": 17.89,
+        "median": 17.7,
+        "p95": 19.49,
+        "std": 1.03,
+        "ci95": 0.46,
+        "min": 16.6,
+        "max": 20.3
+      },
+      "affected_flows": {
+        "n": 20,
+        "mean": 70.2,
+        "median": 73.0,
+        "p95": 81.05,
+        "std": 16.9,
+        "ci95": 7.41,
+        "min": 0.0,
+        "max": 82.0
+      },
+      "recovery_success_rate": 100.0,
+      "rerouted_pct": 100.0
+    },
+    "last_hop_reroute": {
+      "mechanism": "controller_reroute",
+      "trials": 20,
+      "outage_ms": {
+        "n": 20,
+        "mean": 35.0,
+        "median": 40.0,
+        "p95": 40.0,
+        "std": 11.0,
+        "ci95": 4.82,
+        "min": 0.0,
+        "max": 40.0
+      },
+      "packet_loss": {
+        "n": 20,
+        "mean": 1.8,
+        "median": 2.0,
+        "p95": 2.05,
+        "std": 0.62,
+        "ci95": 0.27,
+        "min": 0.0,
+        "max": 3.0
+      },
+      "loss_pct": {
+        "n": 20,
+        "mean": 0.45,
+        "median": 0.5,
+        "p95": 0.51,
+        "std": 0.15,
+        "ci95": 0.07,
+        "min": 0.0,
+        "max": 0.75
+      },
+      "detection_ms": {
+        "n": 20,
+        "mean": 24.66,
+        "median": 24.7,
+        "p95": 25.71,
+        "std": 1.0,
+        "ci95": 0.44,
+        "min": 23.4,
+        "max": 27.7
+      },
+      "reroute_ms": {
+        "n": 20,
+        "mean": 19.85,
+        "median": 19.65,
+        "p95": 21.48,
+        "std": 1.11,
+        "ci95": 0.49,
+        "min": 18.2,
+        "max": 22.9
+      },
+      "affected_flows": {
+        "n": 20,
+        "mean": 75.3,
+        "median": 74.0,
+        "p95": 79.0,
+        "std": 2.25,
+        "ci95": 0.99,
+        "min": 73.0,
+        "max": 79.0
+      },
+      "recovery_success_rate": 100.0,
+      "rerouted_pct": 100.0
+    },
+    "switch_isolation_reroute": {
+      "mechanism": "controller_reroute",
+      "trials": 20,
+      "outage_ms": {
+        "n": 20,
+        "mean": 82.0,
+        "median": 80.0,
+        "p95": 121.0,
+        "std": 24.19,
+        "ci95": 10.6,
+        "min": 40.0,
+        "max": 140.0
+      },
+      "packet_loss": {
+        "n": 20,
+        "mean": 4.1,
+        "median": 4.0,
+        "p95": 6.05,
+        "std": 1.21,
+        "ci95": 0.53,
+        "min": 2.0,
+        "max": 7.0
+      },
+      "loss_pct": {
+        "n": 20,
+        "mean": 1.02,
+        "median": 1.0,
+        "p95": 1.51,
+        "std": 0.3,
+        "ci95": 0.13,
+        "min": 0.5,
+        "max": 1.75
+      },
+      "detection_ms": {
+        "n": 20,
+        "mean": 32.29,
+        "median": 30.8,
+        "p95": 38.08,
+        "std": 3.53,
+        "ci95": 1.55,
+        "min": 28.6,
+        "max": 41.4
+      },
+      "reroute_ms": {
+        "n": 20,
+        "mean": 177.15,
+        "median": 174.8,
+        "p95": 197.72,
+        "std": 14.35,
+        "ci95": 6.29,
+        "min": 154.1,
+        "max": 198.1
+      },
+      "affected_flows": {
+        "n": 20,
+        "mean": 565.45,
+        "median": 544.5,
+        "p95": 700.0,
+        "std": 101.14,
+        "ci95": 44.33,
+        "min": 416.0,
+        "max": 757.0
+      },
+      "recovery_success_rate": 100.0,
+      "rerouted_pct": 100.0
+    }
+  }
+}

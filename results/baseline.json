@@ -1,0 +1,31 @@
+{
+  "scenario": "baseline",
+  "mechanism": "none",
+  "src": "h1_1_1",
+  "dst": "h2_2_1",
+  "failed_component": null,
+  "path_before": [
+    "a1_1",
+    "d1a",
+    "c1",
+    "d2a",
+    "a2_2"
+  ],
+  "path_after": [
+    "a1_1",
+    "d1a",
+    "c1",
+    "d2a",
+    "a2_2"
+  ],
+  "baseline_rtt_ms": {
+    "min": 0.053,
+    "avg": 0.117,
+    "max": 0.268
+  },
+  "packets_tx": 400,
+  "packets_rx": 400,
+  "packet_loss": 0,
+  "loss_pct": 0.0,
+  "outage_ms": 0.0
+}

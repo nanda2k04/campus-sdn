@@ -1,0 +1,50 @@
+{
+  "trials_per_scenario": 2,
+  "total_trials": 2,
+  "scenarios": {
+    "access_uplink_rstp": {
+      "mechanism": "rstp",
+      "trials": 2,
+      "outage_ms": {
+        "n": 2,
+        "mean": 20.0,
+        "median": 20.0,
+        "p95": 20.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "min": 20.0,
+        "max": 20.0
+      },
+      "packet_loss": {
+        "n": 2,
+        "mean": 1.5,
+        "median": 1.5,
+        "p95": 1.95,
+        "std": 0.71,
+        "ci95": 0.98,
+        "min": 1.0,
+        "max": 2.0
+      },
+      "loss_pct": {
+        "n": 2,
+        "mean": 0.12,
+        "median": 0.12,
+        "p95": 0.16,
+        "std": 0.06,
+        "ci95": 0.08,
+        "min": 0.08,
+        "max": 0.17
+      },
+      "detection_ms": {
+        "n": 0
+      },
+      "reroute_ms": {
+        "n": 0
+      },
+      "affected_flows": {
+        "n": 0
+      },
+      "recovery_success_rate": 100.0
+    }
+  }
+}

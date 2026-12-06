@@ -1,0 +1,34 @@
+{
+  "scenario": "last_hop_reroute",
+  "mechanism": "controller_reroute",
+  "src": "h1_1_1",
+  "dst": "h2_2_1",
+  "failed_component": "d2a-a2_2",
+  "path_before": [
+    "a1_1",
+    "d1a",
+    "c1",
+    "d2a",
+    "a2_2"
+  ],
+  "path_after": [
+    "a1_1",
+    "d1b",
+    "c3",
+    "d2b",
+    "a2_2"
+  ],
+  "baseline_rtt_ms": {
+    "min": 0.041,
+    "avg": 0.118,
+    "max": 1.719
+  },
+  "packets_tx": 400,
+  "packets_rx": 398,
+  "packet_loss": 2,
+  "loss_pct": 0.5,
+  "outage_ms": 40.0,
+  "detection_ms": 24.4,
+  "reroute_ms": 6.1,
+  "affected_flows": 10
+}

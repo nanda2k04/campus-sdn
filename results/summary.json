@@ -1,0 +1,169 @@
+[
+  {
+    "scenario": "baseline",
+    "mechanism": "none",
+    "src": "h1_1_1",
+    "dst": "h2_2_1",
+    "failed_component": null,
+    "path_before": [
+      "a1_1",
+      "d1a",
+      "c1",
+      "d2a",
+      "a2_2"
+    ],
+    "path_after": [
+      "a1_1",
+      "d1a",
+      "c1",
+      "d2a",
+      "a2_2"
+    ],
+    "baseline_rtt_ms": {
+      "min": 0.053,
+      "avg": 0.117,
+      "max": 0.268
+    },
+    "packets_tx": 400,
+    "packets_rx": 400,
+    "packet_loss": 0,
+    "loss_pct": 0.0,
+    "outage_ms": 0.0
+  },
+  {
+    "scenario": "access_uplink_ff",
+    "mechanism": "local_ff",
+    "src": "h1_1_1",
+    "dst": "h2_2_1",
+    "failed_component": "a1_1-d1a",
+    "path_before": [
+      "a1_1",
+      "d1a",
+      "c1",
+      "d2a",
+      "a2_2"
+    ],
+    "path_after": [
+      "a1_1",
+      "d1b",
+      "c3",
+      "d2b",
+      "a2_2"
+    ],
+    "baseline_rtt_ms": {
+      "min": 0.036,
+      "avg": 0.115,
+      "max": 1.564
+    },
+    "packets_tx": 400,
+    "packets_rx": 399,
+    "packet_loss": 1,
+    "loss_pct": 0.25,
+    "outage_ms": 20.0,
+    "detection_ms": 22.2,
+    "reroute_ms": 4.0,
+    "affected_flows": 10
+  },
+  {
+    "scenario": "dist_core_ff",
+    "mechanism": "local_ff",
+    "src": "h1_1_1",
+    "dst": "h2_2_1",
+    "failed_component": "d1a-c1",
+    "path_before": [
+      "a1_1",
+      "d1a",
+      "c1",
+      "d2a",
+      "a2_2"
+    ],
+    "path_after": [
+      "a1_1",
+      "d1a",
+      "c2",
+      "d2a",
+      "a2_2"
+    ],
+    "baseline_rtt_ms": {
+      "min": 0.05,
+      "avg": 0.109,
+      "max": 1.005
+    },
+    "packets_tx": 400,
+    "packets_rx": 399,
+    "packet_loss": 1,
+    "loss_pct": 0.25,
+    "outage_ms": 20.0,
+    "detection_ms": 20.8,
+    "reroute_ms": 3.3,
+    "affected_flows": 6
+  },
+  {
+    "scenario": "core_link_ff",
+    "mechanism": "local_ff",
+    "src": "h1_1_1",
+    "dst": "h2_2_1",
+    "failed_component": "c1-d2a",
+    "path_before": [
+      "a1_1",
+      "d1a",
+      "c1",
+      "d2a",
+      "a2_2"
+    ],
+    "path_after": [
+      "a1_1",
+      "d1a",
+      "c2",
+      "d2a",
+      "a2_2"
+    ],
+    "baseline_rtt_ms": {
+      "min": 0.047,
+      "avg": 0.098,
+      "max": 0.214
+    },
+    "packets_tx": 400,
+    "packets_rx": 399,
+    "packet_loss": 1,
+    "loss_pct": 0.25,
+    "outage_ms": 20.0,
+    "detection_ms": 22.3,
+    "reroute_ms": 3.7,
+    "affected_flows": 6
+  },
+  {
+    "scenario": "last_hop_reroute",
+    "mechanism": "controller_reroute",
+    "src": "h1_1_1",
+    "dst": "h2_2_1",
+    "failed_component": "d2a-a2_2",
+    "path_before": [
+      "a1_1",
+      "d1a",
+      "c1",
+      "d2a",
+      "a2_2"
+    ],
+    "path_after": [
+      "a1_1",
+      "d1b",
+      "c3",
+      "d2b",
+      "a2_2"
+    ],
+    "baseline_rtt_ms": {
+      "min": 0.041,
+      "avg": 0.118,
+      "max": 1.719
+    },
+    "packets_tx": 400,
+    "packets_rx": 398,
+    "packet_loss": 2,
+    "loss_pct": 0.5,
+    "outage_ms": 40.0,
+    "detection_ms": 24.4,
+    "reroute_ms": 6.1,
+    "affected_flows": 10
+  }
+]

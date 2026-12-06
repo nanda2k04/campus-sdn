@@ -1,0 +1,133 @@
+{
+  "test": "datapath_local_ff_bfd",
+  "metric": "bfd_detection_ms (BFD-triggered FF-swap latency = detect_mult x min_rx)",
+  "controller": "suppressed (CAMPUS_NO_REROUTE=1)",
+  "trigger": "silent failure (ingress drop; carrier stays UP; BFD is the detector)",
+  "flow": {
+    "src": "h1_1_1",
+    "dst": "h6_6_1",
+    "ingress": "a1_1",
+    "primary_uplink": "d1a",
+    "backup_uplink": "d1b"
+  },
+  "bfd_min_rx_ms": 100,
+  "bfd_mult": 3,
+  "bfd_nominal_detect_ms": 300,
+  "trials": 10,
+  "rate_pps": 200.0,
+  "bfd_down_trials": 10,
+  "consistent": true,
+  "bfd_detection_ms": {
+    "n": 10,
+    "mean": 284.8,
+    "median": 288.3,
+    "stdev": 21.3,
+    "cov_pct": 7.5,
+    "min": 241.4,
+    "max": 311.2
+  },
+  "note": "Data-plane outage is NOT measurable under single-host OVS: the kernel datapath forwards cached flows below the tc layer, so a silent failure cannot black-hole the data (only BFD, in userspace, is dropped). We report the BFD detection time, which triggers the local FF swap and equals the data-plane outage on hardware.",
+  "wall_clock": "2026-11-29T23:27:44",
+  "trials_detail": [
+    {
+      "trial": 1,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 267.8,
+      "dp_recovered": true,
+      "dp_gap_ms": 5.7,
+      "pkts": 3351,
+      "reroute_suppressed_delta": 0
+    },
+    {
+      "trial": 2,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 311.2,
+      "dp_recovered": true,
+      "dp_gap_ms": 4.8,
+      "pkts": 2178,
+      "reroute_suppressed_delta": 0
+    },
+    {
+      "trial": 3,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 280.9,
+      "dp_recovered": true,
+      "dp_gap_ms": 4.8,
+      "pkts": 3350,
+      "reroute_suppressed_delta": 0
+    },
+    {
+      "trial": 4,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 293.6,
+      "dp_recovered": true,
+      "dp_gap_ms": 5.1,
+      "pkts": 3346,
+      "reroute_suppressed_delta": 0
+    },
+    {
+      "trial": 5,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 268.0,
+      "dp_recovered": true,
+      "dp_gap_ms": 5.2,
+      "pkts": 3351,
+      "reroute_suppressed_delta": 0
+    },
+    {
+      "trial": 6,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 292.4,
+      "dp_recovered": true,
+      "dp_gap_ms": 5.1,
+      "pkts": 3347,
+      "reroute_suppressed_delta": 0
+    },
+    {
+      "trial": 7,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 284.2,
+      "dp_recovered": true,
+      "dp_gap_ms": 5.2,
+      "pkts": 3349,
+      "reroute_suppressed_delta": 0
+    },
+    {
+      "trial": 8,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 241.4,
+      "dp_recovered": true,
+      "dp_gap_ms": 5.6,
+      "pkts": 2192,
+      "reroute_suppressed_delta": 0
+    },
+    {
+      "trial": 9,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 308.6,
+      "dp_recovered": true,
+      "dp_gap_ms": 4.9,
+      "pkts": 3343,
+      "reroute_suppressed_delta": 0
+    },
+    {
+      "trial": 10,
+      "bfd_up": true,
+      "bfd_down": true,
+      "bfd_detect_ms": 299.5,
+      "dp_recovered": true,
+      "dp_gap_ms": 4.4,
+      "pkts": 2180,
+      "reroute_suppressed_delta": 0
+    }
+  ]
+}

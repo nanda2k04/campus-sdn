@@ -1,0 +1,7 @@
+OFPST_GROUP reply (OF1.3) (xid=0x6):
+ group_id=17,duration=26.311s,ref_count=1,packet_count=0,byte_count=0,bucket0:packet_count=0,byte_count=0,bucket1:packet_count=0,byte_count=0
+ group_id=23,duration=17.884s,ref_count=1,packet_count=0,byte_count=0,bucket0:packet_count=0,byte_count=0,bucket1:packet_count=0,byte_count=0
+ group_id=9,duration=9.454s,ref_count=1,packet_count=0,byte_count=0,bucket0:packet_count=0,byte_count=0,bucket1:packet_count=0,byte_count=0
+ group_id=5,duration=26.311s,ref_count=1,packet_count=0,byte_count=0,bucket0:packet_count=0,byte_count=0,bucket1:packet_count=0,byte_count=0
+ group_id=28,duration=17.884s,ref_count=1,packet_count=0,byte_count=0,bucket0:packet_count=0,byte_count=0,bucket1:packet_count=0,byte_count=0
+ group_id=36,duration=1.004s,ref_count=1,packet_count=129,byte_count=12642,bucket0:packet_count=129,byte_count=12642,bucket1:packet_count=0,byte_count=0

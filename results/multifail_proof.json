@@ -1,0 +1,49 @@
+{
+  "topology": {
+    "switches": 52,
+    "core": 4,
+    "dist": 12,
+    "access": 36,
+    "dc": 0,
+    "hosts": 72,
+    "mlag": false,
+    "dc_enabled": false,
+    "servers": 0,
+    "links": 174,
+    "inter_switch_links": 102
+  },
+  "links": 102,
+  "pairs": 5,
+  "totals": {
+    "baseline": {
+      "cases": 5,
+      "recovered": 5,
+      "partition": 0,
+      "bug": 0,
+      "loop": 0
+    },
+    "single": {
+      "cases": 510,
+      "recovered": 510,
+      "partition": 0,
+      "bug": 0,
+      "loop": 0
+    },
+    "double": {
+      "cases": 25755,
+      "recovered": 25745,
+      "partition": 10,
+      "bug": 0,
+      "loop": 0
+    },
+    "partition*": {
+      "cases": 25,
+      "recovered": 18,
+      "partition": 7,
+      "bug": 0,
+      "loop": 0
+    }
+  },
+  "bugs": 0,
+  "verdict": "PASS"
+}

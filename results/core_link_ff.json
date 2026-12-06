@@ -1,0 +1,34 @@
+{
+  "scenario": "core_link_ff",
+  "mechanism": "local_ff",
+  "src": "h1_1_1",
+  "dst": "h2_2_1",
+  "failed_component": "c1-d2a",
+  "path_before": [
+    "a1_1",
+    "d1a",
+    "c1",
+    "d2a",
+    "a2_2"
+  ],
+  "path_after": [
+    "a1_1",
+    "d1a",
+    "c2",
+    "d2a",
+    "a2_2"
+  ],
+  "baseline_rtt_ms": {
+    "min": 0.047,
+    "avg": 0.098,
+    "max": 0.214
+  },
+  "packets_tx": 400,
+  "packets_rx": 399,
+  "packet_loss": 1,
+  "loss_pct": 0.25,
+  "outage_ms": 20.0,
+  "detection_ms": 22.3,
+  "reroute_ms": 3.7,
+  "affected_flows": 6
+}

@@ -1,0 +1,34 @@
+{
+  "scenario": "access_uplink_ff",
+  "mechanism": "local_ff",
+  "src": "h1_1_1",
+  "dst": "h2_2_1",
+  "failed_component": "a1_1-d1a",
+  "path_before": [
+    "a1_1",
+    "d1a",
+    "c1",
+    "d2a",
+    "a2_2"
+  ],
+  "path_after": [
+    "a1_1",
+    "d1b",
+    "c3",
+    "d2b",
+    "a2_2"
+  ],
+  "baseline_rtt_ms": {
+    "min": 0.036,
+    "avg": 0.115,
+    "max": 1.564
+  },
+  "packets_tx": 400,
+  "packets_rx": 399,
+  "packet_loss": 1,
+  "loss_pct": 0.25,
+  "outage_ms": 20.0,
+  "detection_ms": 22.2,
+  "reroute_ms": 4.0,
+  "affected_flows": 10
+}
