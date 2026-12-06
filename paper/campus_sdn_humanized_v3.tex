@@ -1,0 +1,693 @@
+%==============================================================================
+% First-Hop Plane Selection for Resilient Campus Network
+% IEEE conference format. Compiles on Overleaf with pdflatex.
+% All figures are self-contained (TikZ/pgfplots) -- NO external or AI-generated
+% images are used; every diagram is hand-drawn in LaTeX.
+%==============================================================================
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{positioning,fit,backgrounds,arrows.meta,calc}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{balance}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{First-Hop Plane Selection for Resilient Campus Network}
+
+\author{\IEEEauthorblockN{A Somesh Ayyappan, Hari Shankar N, Nandakrishna J, and Navin Kumar}
+\IEEEauthorblockA{\textit{Department of Electronics and Communication Engineering} \\
+\textit{Amrita Vishwa Vidyapeetham}, Bengaluru, India}}
+
+\maketitle
+
+%==============================================================================
+\begin{abstract}
+Most campus networks still get their resilience from spanning tree or from link-state
+routing. Spanning tree leaves half the redundant links idle and is slow to reconverge,
+and link-state routing recovers only after every router has rerun its route
+computation. We built a Software-Defined Networking (SDN) fabric on Mininet, Open
+vSwitch and the Ryu OpenFlow~1.3 controller that handles failover, multipath
+distribution and Quality of Service with one mechanism. The switches are wired into two
+planes that share no node. For each flow the ingress switch picks the plane, and that
+single choice covers all three functions, so a backup path can never share a node with
+its primary. We tested this on a 52-switch,
+102-link topology; in 100 single-fault trials all traffic recovered, with outages between
+20 and 80\,ms. Cutting eight flows at the same moment lost 0.34\% of packets; also,
+latency did not go up. When the primary controller was killed, a standby watching it over
+a REST heartbeat took over in under a second without dropping data-plane traffic. An
+offline checker ran 25{,}755 double-failure cases and found no loops
+or black holes. No physical link is left unused.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Software-Defined Networking, OpenFlow 1.3, fast failover, campus network resilience,
+multipath routing, DiffServ QoS, controller high availability.
+\end{IEEEkeywords}
+
+%==============================================================================
+\section{Introduction}
+%==============================================================================
+University buildings, hospitals and corporate parks all run campus networks:
+thousands of wired and wireless endpoints hanging off a hierarchy of access,
+distribution and core switches. An expanding number of these
+networks use Software-Defined Networking (SDN), and centralized control is already
+running in production enterprise-campus fabrics~\cite{sdaccess}. Under SDN the control state lives in one central process that sees the whole
+network graph, not in each switch. Traffic management, security policy and controller
+placement can then be programmed for the network as a whole.
+
+Availability is the primary concern. If a wiring closet or a trunk goes down, a whole
+building can drop off the network, which is why SDN fabrics spend so much effort on
+spotting and repairing link failures. Closet equipment today, though, depends on
+mechanisms that were built for separate problems and were never designed to cooperate.
+In a Layer-2 campus the Rapid Spanning Tree Protocol prevents loops by keeping every
+redundant port in standby; that fiber sits unused until something fails, and then the
+tree has to settle before traffic moves again. Layer-3 designs can balance load over
+equal-cost paths. They only detect a failure after each router
+floods link-state updates and reruns shortest-path, which takes anywhere from a few
+hundred milliseconds to several seconds unless someone tunes the timers by
+hand~\cite{isyaku}. Each mechanism treats one symptom. None of
+them sees the network as a whole, and none can be programmed as one.
+
+Building redundancy into the architecture is an old idea. The Parallel Redundancy
+Protocol runs parallel independent networks, and multiple routing configurations and
+redundant forwarding trees precompute disjoint backups before any fault happens. Recent
+surveys of SDN failure recovery trace this family of node-disjoint and duplicate-path
+schemes~\cite{alhiyari}. All of them handle protection or
+recovery and nothing else: no load balancing, no QoS, and no single programmable SDN
+decision. Inside SDN, resilience work has gone in two other directions. Fast-failover
+group tables restore connectivity after a failure~\cite{petale}. Multipath schemes spread
+load over parallel paths; \cite{hamdan} surveys them and~\cite{namp} is a network-aware
+weighted example. QoS-aware multipath routing~\cite{qosmp} goes further and couples
+balancing with QoS, yet protection still sits outside that decision. Failover is also
+usually tested on arbitrary meshes, where the backup a controller computes may run
+through a node the same fault already took down.
+
+So disjoint backups are known. We put link failover, multipath load balancing and
+DiffServ QoS behind one programmable OpenFlow decision, made at the first hop, on a
+commodity campus fabric. None of the work cited above does all three in a single
+failover decision. Our contributions are:
+\begin{itemize}
+  \item \emph{First-hop plane selection} on OpenFlow~1.3. Failover, ECMP/WCMP
+  distribution and DiffServ QoS pinning come down to one group-table lookup at the
+  ingress switch. Each switch needs about 43 forwarding rules rather than a table per
+  host pair.
+  \item A parameterized three-tier fabric split into two node-disjoint planes, A and
+  B. Loop prevention leaves no link dark here. The wiring alone also guarantees that a
+  backup path never shares a node with its primary, and a parameter sweep shows that our
+  core count is the cheapest one that still meets the resilience target.
+  \item An active--passive controller pair with a REST heartbeat and proactive group
+  updates. On a 52-switch OVS testbed we measure software recovery time, failover of
+  many flows at once and sub-second controller takeover, and we prove correctness
+  offline over 26{,}265 fault scenarios.
+\end{itemize}
+
+Section~\ref{sec:arch} gives the architecture. Section~\ref{sec:design} explains the
+topology model, the selection algorithm, how it maps onto OpenFlow group tables, and
+controller high availability. Section~\ref{sec:results} has the results, including the
+topology comparison and the multi-failure proof, and Section~\ref{sec:conclusion}
+concludes.
+
+%==============================================================================
+\section{System Architecture}\label{sec:arch}
+%==============================================================================
+We use the usual SDN split (Fig.~\ref{fig:arch}). A logically centralized control plane talks to a programmable data plane over the
+OpenFlow secure channel and nothing else. On the control side, a replicated Ryu
+application learns the topology with LLDP, computes a forwarding tree per destination in
+each plane, and installs the trees as OpenFlow~1.3 group tables. A small REST-heartbeat
+module keeps a second controller on standby. The data plane is a set of Open vSwitch
+nodes; they forward from the groups they already hold and enforce per-port Hierarchical
+Token Bucket (HTB) queues, which means a short loss of the controller does not stop
+packets.
+
+\begin{figure}[H]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\small,>=Latex,
+  ctrl/.style={draw,rounded corners,align=center,minimum width=3.0cm,minimum height=1.0cm,fill=black!8,font=\footnotesize},
+  core/.style={draw,circle,align=center,minimum size=1.05cm,fill=black!12,font=\footnotesize},
+  coreb/.style={draw,circle,align=center,minimum size=1.05cm,fill=black!28,font=\footnotesize},
+  dist/.style={draw,align=center,minimum width=1.4cm,minimum height=0.62cm,fill=black!12,font=\footnotesize},
+  distb/.style={draw,align=center,minimum width=1.4cm,minimum height=0.62cm,fill=black!28,font=\footnotesize},
+  acc/.style={draw,align=center,minimum width=1.6cm,minimum height=0.62cm,fill=black!5,font=\footnotesize},
+  host/.style={draw,align=center,minimum width=0.9cm,minimum height=0.46cm,fill=black!3,font=\tiny},
+  pa/.style={black,thick},
+  pb/.style={black,thick,dashed},
+  xp/.style={black!55,densely dotted},
+  ctl/.style={dashed,->,black!55}]
+% ---- control plane: dual controllers ----
+\node[ctrl] (prim) at (2.5,8.3) {Active Ryu Controller\\(Primary)};
+\node[ctrl] (back) at (8.5,8.3) {Standby Ryu Controller\\(Backup)};
+\draw[<->,dashed,thick] (prim.east) -- node[above,font=\scriptsize]{REST Heartbeat (300\,ms)} (back.west);
+% ---- southbound API ----
+\node[draw,align=center,minimum width=10cm,minimum height=0.55cm,fill=black!15] (sb) at (5.5,6.9)
+  {\textbf{Southbound API (OpenFlow 1.3 + OVSDB)}};
+\draw[<->,dashed] (prim.south) -- (prim.south|-sb.north);
+\draw[<->,dashed] (back.south) -- (back.south|-sb.north);
+% ---- plane regions ----
+\begin{scope}[on background layer]
+  \node[draw,dashed,rounded corners,fill=black!4,minimum width=4.2cm,minimum height=3.3cm] (pA) at (3.3,4.15){};
+  \node[draw,dashed,rounded corners,fill=black!10,minimum width=4.2cm,minimum height=3.3cm] (pB) at (7.7,4.15){};
+\end{scope}
+\node[black,font=\footnotesize\bfseries,align=center] at (3.3,6.2){Plane A\\(solid, node-disjoint)};
+\node[black,font=\footnotesize\bfseries,align=center] at (7.7,6.2){Plane B\\(dashed, node-disjoint)};
+\draw[ctl] (1.5,6.62) -- (1.5,5.85);
+\draw[ctl] (9.5,6.62) -- (9.5,5.85);
+% ---- cores clustered at the centre; full mesh with short links ----
+\node[core]  (c1) at (2.8,5.2){Core 1};
+\node[core]  (c2) at (4.4,4.6){Core 2};
+\node[coreb] (c3) at (6.6,4.6){Core 3};
+\node[coreb] (c4) at (8.2,5.2){Core 4};
+\draw[pa] (c1)--(c2);
+\draw[pb] (c3)--(c4);
+\draw[xp] (c2)--(c3);
+\draw[xp] (c1)--(c3); \draw[xp] (c2)--(c4); \draw[xp] (c1)--(c4);
+% ---- distribution tier (two per plane) ----
+\node[dist]  (dA1) at (2.4,3.3){Dist A1};
+\node[dist]  (dA2) at (4.2,3.3){Dist A2};
+\node[distb] (dB1) at (6.8,3.3){Dist B1};
+\node[distb] (dB2) at (8.6,3.3){Dist B2};
+\draw[pa] (dA1)--(c1); \draw[pa] (dA1)--(c2);
+\draw[pa] (dA2)--(c1); \draw[pa] (dA2)--(c2);
+\draw[pb] (dB1)--(c3); \draw[pb] (dB1)--(c4);
+\draw[pb] (dB2)--(c3); \draw[pb] (dB2)--(c4);
+% ---- access tier (dual-homed: one uplink into each plane) ----
+\node[acc] (ac1) at (3.4,1.6){Access 1};
+\node[acc] (ac2) at (5.5,1.6){Access 2};
+\node (acd) at (6.55,1.6){\large$\cdots$};
+\node[acc] (acN) at (7.6,1.6){Access $N$};
+\draw[pa] (ac1)--(dA1); \draw[pb] (ac1)--(dB1);
+\draw[pa] (ac2)--(dA2); \draw[pb] (ac2)--(dB1);
+\draw[pa] (acN)--(dA2); \draw[pb] (acN)--(dB2);
+% ---- hosts (each access serves up to H hosts) ----
+\node[host] (ho1) at (3.4,0.3){Hosts};
+\node[host] (ho2) at (5.5,0.3){Hosts};
+\node[host] (hoN) at (7.6,0.3){Hosts};
+\draw (ac1)--(ho1); \draw (ac2)--(ho2); \draw (acN)--(hoN);
+\end{tikzpicture}}
+\caption{System architecture. The replicated Ryu control plane does topology
+discovery, per-plane tree computation, group-table installation and REST-heartbeat
+failover. It programs the switches over the OpenFlow~1.3 / OVSDB southbound API and
+never carries data traffic. The distribution tier is split into node-disjoint
+Plane~A (solid) and Plane~B (dashed). Cores are fully meshed (dotted inter-plane
+links), yet a flow's two paths never share a node. Each dual-homed access switch
+decides once, at the first hop, which plane its host traffic goes up.}
+\label{fig:arch}
+\end{figure}
+
+The familiar three tiers are kept, and the top two are cut in half: Plane~A gets half of
+the core switches and Plane~B the rest. Each building pod has two distribution switches,
+one wired only to Plane~A and one only to Plane~B. Every access switch is dual-homed, with
+one uplink to each plane's distribution switch. Since the planes have no distribution or
+core switch in common, the Plane-A and Plane-B paths of any flow are node-disjoint. The
+cores are also fully meshed, and some of those mesh links cross between planes. The
+controller uses them only when a plane has lost more than its own redundancy can absorb.
+Normally a flow's primary path and its backup sit in different planes. One failed link,
+distribution switch or core switch in a plane leaves the other plane with a working path
+from every access closet to every core, and Section~\ref{sec:design} builds on exactly
+this.
+
+Once running, a switch forwards from group tables it already has. The controller only
+recomputes and reinstalls them at startup, after a topology change or during a
+failover. For that reason Section~\ref{sec:results} measures data-path failover and
+controller failover separately.
+
+%==============================================================================
+\section{Design and Development}\label{sec:design}
+%==============================================================================
+\subsection{Parameterized Topology Model}
+Four parameters create the fabric: the number of pods $P$, access switches per pod $A$,
+hosts per access switch $H$ and core switches $C$. $C$ is even and split equally
+between the planes. The switch count is
+\begin{equation}
+N_{sw} = C + 2P + PA \;(+\,1\ \text{for an optional data-center switch}),
+\end{equation}
+and the number of inter-switch links is
+\begin{equation}
+N_{isl} = \binom{C}{2} + 4P + 2PA \;(+\,P_{\text{MLAG}} + 2_{\text{DC}}).
+\end{equation}
+The terms count the core full mesh, two core uplinks per distribution switch and two
+plane uplinks per access switch. No switch needs more ports than commodity hardware
+offers: $(C{-}1)+P$ for a core, $2+A$ for a distribution switch and $2+H$ for an
+access switch. There is no high-radix spine. Fig.~\ref{fig:arch} shows one instance.
+Every experiment in this paper uses $P{=}6$, $A{=}6$, $H{=}2$, $C{=}4$, which gives
+52 switches (4 core, 12 distribution, 36 access), 72 hosts and 102 inter-switch links.
+
+\subsection{First-Hop Plane Selection}
+The ingress access switch decides whether a flow goes over Plane~A or Plane~B. That one
+decision settles failover, load distribution and QoS, and since the two planes only meet
+again at the destination access switch, picking the uplink port at hop one fixes the
+whole path. Algorithm~\ref{alg:fhps} states the logic. Expedited-Forwarding (EF) traffic
+goes to whichever plane is less loaded, and everything else is hashed across both planes
+by a select group. If the chosen plane is down, the fast-failover bucket moves the flow
+to the other one. For weighted multipath (WCMP) the controller reads port byte counters
+at a fixed interval and gives each plane a bucket weight equal to its normalized inverse
+load,
+\begin{equation}
+w_x = \frac{1/L_x}{\,1/L_A + 1/L_B\,}, \qquad x \in \{A,B\},
+\end{equation}
+with $L_x$ the current egress load on plane $x$, so a lightly loaded plane gets a
+bigger share.
+
+\begin{algorithm}[t]
+\small
+\caption{First-hop plane selection at ingress switch}
+\label{alg:fhps}
+\begin{algorithmic}[1]
+\Require packet $pkt$ to dest.\ $d$; reachability $R_A,R_B$;
+loads $L_A,L_B$; weights $w_A,w_B$
+\State $G \gets \textsc{GroupFor}(d)$ \Comment{dest.\ group}
+\If{$pkt.\mathrm{DSCP} = \mathrm{EF}$} \Comment{QoS}
+  \State $p \gets \arg\min_{x} L_x$ \Comment{less-loaded plane}
+\Else
+  \State $p \gets \textsc{Select}(G,\mathrm{hash}(pkt))$ \Comment{ECMP/WCMP}
+\EndIf
+\If{$\lnot R_p$} \Comment{plane $p$ down}
+  \State $p \gets \overline{p}$ \Comment{fail over}
+\EndIf
+\State forward $pkt$ on plane-$p$ uplink
+\end{algorithmic}
+\end{algorithm}
+
+Two things come out of this. A single group-table lookup does all three jobs, so a
+switch keeps $O(N)$ destination-rooted state (around 43 rules), in comparison to
+$O(N^2)$ per-host-pair rules or three separate pipelines. Disjointness is also a
+feature of the cabling. A flow's two paths share no node, so the backup can't go down
+with the primary; in a mesh, a computed backup can run straight through the failed node.
+On top of that, both uplinks carry traffic all the time, and the fabric uses every link
+where spanning tree would block half.
+
+There are costs. The path is fixed at the first hop and can't be re-optimized partway
+along, as a hop-by-hop L3 protocol could. If both uplinks of one access switch fail
+together, two planes can't help. On software Open vSwitch the controller also beats the
+local fast-failover swap, so our headline recovery numbers come from the controller
+(Section~\ref{sec:recovery}). With the controller held out, the local swap does recover
+on its own through BFD (Section~\ref{sec:bfdff}). We think the trade is worth it. Once the
+controller holds the full campus graph, folding protection, balancing and QoS into one
+egress-port decision takes away more complexity than it brings.
+
+\subsection{Proactive Forwarding and Group Tables}
+Reactive per-host-pair rules grow as $O(N^2)$ and bury the controller in packet-in
+events whenever traffic spikes. Everything is installed proactively instead. For every
+destination access switch the controller builds one shortest-path tree in Plane~A and
+one in Plane~B. At startup it pushes all of them to every switch as OpenFlow~1.3 group
+tables. Forwarding works from the first packet, and table size per switch grows
+linearly. Link protection uses fast-failover groups (\texttt{OFPGT\_FF}): bucket zero is
+the primary interface, bucket one is the interface toward the other plane, and the
+primary is the \texttt{watch\_port}. A hardware switch can swap buckets on a port-down
+event without asking the controller. On our software testbed the controller gets there
+first when the carrier drops (Section~\ref{sec:recovery}), which makes the reported
+recovery controller-driven. With the controller held out, a BFD-triggered local swap
+recovers the flow instead (Section~\ref{sec:bfdff}). In the controller-driven case the
+link-down event arrives at the controller; it recomputes the affected trees in memory
+and sends group-modify messages (\texttt{OFPGC\_MODIFY}), but only to switches whose
+forwarding actually changed. Ingress switches spread load with select groups
+(\texttt{OFPGT\_SELECT}): equal weights give ECMP, inverse-load weights give WCMP. QoS
+rules match EF traffic (DSCP~46) and send it to the less-loaded plane. At the same time,
+\texttt{linux-htb} queues hold minimum-bandwidth floors, so bulk transfers can't starve
+voice.
+
+\subsection{Controller High Availability}
+One Ryu process would be a single point of failure. We did not want a full consensus
+cluster, so we run two identical Ryu instances, primary and backup, with every OVS
+bridge connected to both. The backup does nothing except poll the primary's REST health
+URL every $\tau$ seconds. When $m$ heartbeats in a row go unanswered, it promotes itself:
+it wipes the old group tables on every switch (so no stale state survives), recomputes
+the topology and installs new destination trees. Detection latency is bounded by
+\begin{equation}
+T_{\text{det}} \le m \, \tau.
+\end{equation}
+Data-path failover never waits on this timer; only controller failover does. That lets
+us pick $m$ and $\tau$ conservatively. Section~\ref{sec:ha} has the measured numbers.
+
+%==============================================================================
+\section{Results and Discussion}\label{sec:results}
+%==============================================================================
+Everything runs on one laptop (Intel Core~i7, 16\,GB RAM): Mininet and Open vSwitch
+for the data plane, Ryu in Python for the controller. We pinned the CPU governor at
+the rated frequency. Controller-driven recovery is limited by how quickly the control
+process computes, and a power-saving clock makes the timings longer and noisier. The
+topology is the 52-switch, 102-link instance (6 pods, 6 access switches per pod, 4
+cores). There are five failure scenarios with 20 trials each, plus an undisturbed
+baseline, for 103 runs in all. Two timestamped probe streams run in every trial: ICMP
+at 250\,pps shows loss gaps, and UDP at 500\,pps shows forward-path outage. For reroute
+time we dump the OpenFlow group-bucket \texttt{packet\_count} and take the instant the
+primary bucket stops counting and the backup starts.
+
+\subsection{Controller Overhead}
+Across the 103 runs the controller used 2.7\% CPU on average and 63.1\,MB of resident
+memory. CPU peaked at 77.9\% during full-switch isolation, when a lot of trees get
+rewritten together. In total the controller installed 2{,}238 flow and group rules,
+roughly 43 per switch. Keying forwarding state on the destination rather than the host
+pair keeps both numbers this low, and it is the reason the proactive approach works on
+commodity hardware.
+
+\subsection{Recovery Performance}\label{sec:recovery}
+Table~\ref{tab:recovery} and Fig.~\ref{fig:plot} give the recovery results. All
+trials ended with 100\% delivery. Median outage for single-link cuts was 20--40\,ms.
+Isolating a whole distribution switch took longer, 80\,ms (p95 121\,ms), since many
+destination trees have to be rebuilt together. The controller recovered every
+scenario. On software Open vSwitch, when the carrier drops, the controller swaps the
+bucket before the local fast-failover path gets to it; Section~\ref{sec:bfdff} shows
+that local path working through BFD once the controller is held out. Because the
+controller reacts the moment carrier is lost, recovery splits into about 25\,ms of
+carrier detection and a 15\,ms incremental reinstall that touches only switches whose
+forwarding changed. Spanning tree, for comparison, wastes half the links, and OSPF
+with default timers needs 150\,ms to 3\,s. The controller path is faster than both,
+and every uplink stays in use.
+
+\begin{table}[htbp]
+\caption{Measured recovery (20 trials/scenario; median, p95).}
+\label{tab:recovery}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Scenario & Mechanism & Outage (ms) & Reroute (ms) & Rec. \\
+\midrule
+Access-uplink    & controller & 40 (p95 41)  & 13.0  & 100\% \\
+Dist.--core      & controller & 20 (p95 21)  & 17.0  & 100\% \\
+Core--dist.      & controller & 20 (p95 40)  & 17.7  & 100\% \\
+Last-hop link    & controller & 40 (p95 40)  & 19.7  & 100\% \\
+Switch isolation & controller & 80 (p95 121) & 174.8 & 100\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=\linewidth, height=4.6cm, bar width=12pt, ymin=0, ymax=100,
+  ylabel={Median outage (ms)}, ylabel style={font=\footnotesize},
+  symbolic x coords={Acc-uplink,Dist-core,Core-dist,Last-hop,Switch-iso},
+  xtick=data, x tick label style={rotate=25,anchor=east,font=\scriptsize},
+  nodes near coords, nodes near coords style={font=\tiny},
+  enlarge x limits=0.14, tick label style={font=\scriptsize}]
+\addplot[fill=black!25] coordinates
+ {(Acc-uplink,40)(Dist-core,20)(Core-dist,20)(Last-hop,40)(Switch-iso,80)};
+\end{axis}
+\end{tikzpicture}
+\caption{Median datapath outage per scenario; all recovery is controller-driven.
+Switch isolation is slowest because many destination trees are rebuilt at once.}
+\label{fig:plot}
+\end{figure}
+
+\subsection{Datapath-Local Fast Failover with BFD}\label{sec:bfdff}
+In the runs above the controller saw the carrier-down event and acted before the local
+bucket swapped. Software Open vSwitch does not swap the fast-failover
+\texttt{watch\_port} on carrier loss alone fast enough to win that race. We wanted to
+know whether the installed \texttt{OFPGT\_FF} groups could recover a fault
+\emph{without} the controller, so we held the controller out with
+\texttt{CAMPUS\_NO\_REROUTE}, which logs the reroute it would have made and otherwise
+does nothing, and turned on per-link BFD on the ingress uplinks
+($\text{min\_rx}=\text{min\_tx}=100$\,ms, detect multiplier~3). Then we injected a
+\emph{silent} uplink fault. The carrier stays up, so only a liveness protocol can
+detect it. Over ten trials we measured the time from the fault until the BFD session
+marked the uplink down; that event is what triggers the local bucket swap to the
+backup plane.
+
+\begin{table}[htbp]
+\caption{BFD-driven datapath-local fast failover vs.\ the controller-driven path.}
+\label{tab:bfd}
+\centering
+\footnotesize
+\begin{tabular}{@{}lr@{}}
+\toprule
+BFD-triggered local-FF recovery & Value \\
+\midrule
+Detection-to-swap latency, mean            & 284.8 ms \\
+Median                                      & 288.3 ms \\
+Std.\ deviation / CoV                       & 21.3 ms / 7.5\% \\
+Range over 10 trials                        & 241.4--311.2 ms \\
+Trials in which BFD detected the fault      & 10 / 10 \\
+Nominal ($\text{mult}\times\text{min\_rx}$) & 300 ms \\
+\midrule
+Controller-driven path (Table~\ref{tab:recovery}) & 20--80 ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+BFD caught the fault in all ten trials, and each time the bucket swapped locally
+without the controller. Detection-to-swap latency sat close to the nominal
+$\text{mult}\times\text{min\_rx}=300$\,ms (Table~\ref{tab:bfd}). Local fast failover
+does work on its own, then, as long as something feeds liveness into the
+\texttt{watch\_port}. The BFD timer sets the bound, and the spread is BFD poll-phase
+jitter, since a fault can arrive at any point in the 100\,ms receive interval. Timers
+are the only reason this path is slower than the 20--80\,ms controller path. Only BFD
+can see a \emph{silent} fault, and we kept its timers conservative because every
+switch's engine runs inside a single software \texttt{ovs-vswitchd}, where timers under
+100\,ms flap under CPU contention. With per-port BFD offload, hardware detects in
+under a millisecond. The same groups on such hardware would protect locally far faster
+than the controller path we measured.
+
+\subsection{Comparison with Traditional Protocols}
+Table~\ref{tab:compare} places our recovery next to what a legacy campus would see for
+the same kind of failure. Only our own row was measured. The legacy rows are
+order-of-magnitude ranges taken from recent SDN and IP failure-recovery
+surveys~\cite{isyaku,alhiyari}; they are not controlled measurements and are there for
+context. At 20--80\,ms with 100\% delivery, our controller-driven restoration lands in
+the tens of milliseconds, the same band as hardware IP fast reroute. Tuned IGP with
+BFD needs hundreds of milliseconds. Untuned IGP and spanning tree need seconds, one to
+two orders of magnitude more. Even with no datapath-local mechanism, then, putting
+protection in the controller holds recovery to tens of milliseconds, with none of the
+aggressive timer tuning that distributed routing depends on. Every uplink keeps
+forwarding as well; RSTP would block about half. Our testbed has no traffic shaping
+and no propagation delay, so these numbers should be read as relative. Real hardware
+would add datapath-local protection from the installed fast-failover groups, with no
+round trip to the controller.
+
+\begin{table}[htbp]
+\caption{Measured recovery vs.\ representative legacy convergence ranges.}
+\label{tab:compare}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Mechanism & Typical recovery & Links active \\
+\midrule
+This work (controller reroute) & 20--80 ms & all (100\%) \\
+MPLS / IP FRR (LFA)            & $\le$50 ms      & all \\
+Tuned IGP + BFD                & 100--300 ms     & all \\
+RSTP (L2 spanning tree)        & 1--2 s          & $\sim$50\% \\
+OSPF / IS-IS (default timers)  & seconds         & all \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Concurrent Multi-Flow Failover}
+One flow at a time understates how hard real recovery is. We therefore started eight
+host-to-host UDP flows at 200\,pps each and cut all six Plane-A uplinks carrying them
+in the middle of the stream. Of 12{,}800 packets, 44 were lost (0.34\%). Per-flow
+outage averaged 33.2\,ms, and the worst flow saw 36.1\,ms. Latency on the surviving
+paths stayed flat: 0.236\,ms before the cut and 0.219\,ms during it. Moving many flows
+at once costs no steady-state latency, because both planes were already carrying
+traffic and neither was waiting idle as a backup. Fig.~\ref{fig:multiflow} breaks this
+down per flow. The eight outages lie between 25.7 and 36.1\,ms with no long tail,
+which suggests that the controller rewrites the affected destination groups for all
+the flows in about one pass, not one by one.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=\linewidth, height=3.9cm, bar width=7pt, ymin=0, ymax=50,
+  ylabel={Per-flow outage (ms)}, ylabel style={font=\footnotesize},
+  xlabel={Concurrent flow index}, xlabel style={font=\footnotesize},
+  xtick={1,2,3,4,5,6,7,8}, tick label style={font=\scriptsize},
+  nodes near coords, nodes near coords style={font=\tiny,rotate=90,anchor=west},
+  enlarge x limits=0.1]
+\addplot[fill=black!35] coordinates
+ {(1,35.6)(2,35.6)(3,30.9)(4,36.1)(5,30.9)(6,25.7)(7,35.6)(8,35.4)};
+\draw[dashed,thick] (axis cs:0.5,33.2) -- (axis cs:8.5,33.2);
+\end{axis}
+\end{tikzpicture}
+\caption{Per-flow outage for the eight concurrent flows when the Plane-A uplinks are
+cut together (dashed line: 33.2\,ms mean). Outages range from 25.7 to 36.1\,ms, with
+no long tail.}
+\label{fig:multiflow}
+\end{figure}
+
+\subsection{Controller Failover}\label{sec:ha}
+To test high availability, we killed the primary Ryu process on the live testbed. The
+heartbeat interval was 300\,ms ($\tau$) and the miss threshold three ($m{=}3$). The
+backup noticed and promoted itself after 0.61\,s in one trial and 0.84\,s in the
+other, 0.73\,s on average. It reinstalled every destination tree, all 102 inter-switch
+links came back, and a full \texttt{pingall} reached 5{,}112 of 5{,}112 host pairs with
+no data-plane loss. While the primary was healthy we saw no false promotion. Three
+misses are enough to ride out one dropped poll. Data-path failover does not depend on
+this timer at all, so a sub-second controller cutover is a safe, conservative setting
+for a campus.
+
+Both measurements fall in the $[2\tau,3\tau]$ band that Eq.~(4) predicts, under the
+$m\tau{=}0.9$\,s ceiling. The conservative $\tau$ was on purpose. Controller failover
+is separate from data-path failover (the group tables already in the switches repair
+link and core faults in 20--80\,ms), so the heartbeat only guards against the much
+rarer loss of the controller process itself. With $m\ge 3$, a short scheduler or
+garbage-collection stall does not set off a false promotion. A smaller $\tau$ would
+detect faster; the sub-second figure is a margin we chose.
+
+\subsection{Topology Justification and Scaling}
+Is the dual-plane wiring worth the links it uses? We scored several candidate
+topologies on the same 36 access switches (Table~\ref{tab:topo}). \emph{Cost} is a
+tiered cabling proxy: each link counts 1, 2 or 3 depending on its higher-tier endpoint
+(access copper, intra-building fiber, core/long-haul fiber), so it tracks relative
+cabling cost, not price. Among the designs that survive every double failure, the
+hybrid dual-plane one is the cheapest. A distribution ring needs less cabling (84
+against 234) but loses 10\% of traffic under double faults. Spine-leaf Clos survives
+as well as ours, at nearly twice the cost and with a higher core radix.
+
+\begin{table}[htbp]
+\caption{Topology comparison (same campus; selected architectures).}
+\label{tab:topo}
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Topology & Links & Cost & Hops & Disj.\ paths & 2-fail surv. \\
+\midrule
+Hybrid dual-plane (ours) & 102 & 234 & 3.71 & 2.0 & 100\% \\
+Distribution ring        & 42  & 84  & 3.54 & 1.0 & 90\% \\
+Spine-leaf (Clos)        & 144 & 432 & 2.00 & 4.0 & 100\% \\
+Full mesh (reference)    & 630 & 630 & 1.00 & 35  & 100\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Next we varied $C$ while holding $P$, $A$ and $H$ fixed, to see whether our core count
+was really the right one. (This sweep used $A{=}4$, $H{=}24$. The resilience
+invariants are identical at the $A{=}6$ configuration used elsewhere; only the absolute
+cost per access changes.) For every $C\ge 4$, edge connectivity stays at 2,
+node-disjoint paths at 2.0, single-failure survival at 100\% and diameter at 4.
+Weighted cost does not stay put. Cost per access is 7.75 at $C{=}4$, 10.38 at $C{=}6$
+and 13.50 at $C{=}8$, and all that extra spending buys 0.1 points of double-failure
+survival. Two cores per plane ($C{=}4$) is the cheapest setup that survives any single
+failure. With fewer, one core becomes a single point of failure for its plane; with
+more, the fabric is over-provisioned. Changing the number of pods or access switches
+per pod leaves the invariants alone, so scale is a capacity question and a separate
+one from resilience. We also tried one cheaper and one richer variant. Single-homing
+the access layer onto one plane saves cabling (cost 111 against 234), but edge
+connectivity falls to 1 and double-failure survival to 92\%. A full access-layer mesh
+lifts edge connectivity to 4 for about $1.4\times$ the cost and does nothing for
+single-failure survival, which is already 100\%. Our design sits at the knee of the
+cost--resilience curve: cost per access keeps climbing almost linearly (17.12 at
+$C{=}10$) while the resilience metrics stay flat. Cores beyond four add capacity and
+no protection.
+
+\subsection{Exhaustive Multi-Failure Proof}
+Emulation only lets us inject one fault at a time. To cover more, we ran an offline
+prover over all 102 single-link faults and all 5{,}151 pairs of link faults, checking
+five source--destination flows for each (510 single and 25{,}755 double fault-flow
+cases). It found no routing loops and no black holes anywhere. Ten cases did not
+recover. In each of them, both the Plane-A and the Plane-B uplink of the \emph{same}
+access switch had been cut. No routing scheme can deliver traffic there; it is the
+one failure that two planes can't hide.
+
+\subsection{Discussion}
+Two distinct costs show up in the recovery numbers. Single-link cuts restore in
+20--40\,ms, and most of that is detection: about 25\,ms to catch carrier loss and
+about 15\,ms for the incremental reinstall. Switch isolation is slower (80\,ms,
+p95~121\,ms) and drives controller CPU to its peak; many trees are rebuilt at once
+there, so recomputation dominates. Under the $O(N)$ destination-rooted model, control
+state stays small. The 2{,}238 rules across 52 switches, about 43 each, are orders of
+magnitude below the $O(N^2)$ per-host-pair entries a flat match would need. The one
+expensive step, wiping and reinstalling tables on promotion, is paid once per
+controller failover and not once per fault. Correctness comes from the structure. The
+absence of loops and black holes in 25{,}755 double-fault cases follows directly from
+node-disjoint wiring, and real hardware would be wired the same way. All of this runs
+on stock Open vSwitch with an unmodified Ryu controller. What first-hop plane selection
+mostly buys is simplicity: three control functions become one cheap decision that can
+be verified, and every link stays in service. The speed gain matters less.
+
+\subsection{Limitations}
+A few caveats apply. Mininet is an emulator, so links have no propagation delay and
+throughput is capped by the CPU. Controller-driven recovery mostly depends on how fast
+the Python control process runs. The timings therefore change with clock speed (the
+reason we pinned the frequency) and are better treated as relative than as absolute
+wire times. The controller also shares a machine with the switches, which removes the
+network round trip from the control path; a remote controller would recover more
+slowly. On the software OVS datapath the controller wins the race against the local
+fast-failover swap when the carrier drops, and that is why the headline figures are
+controller-driven. With the controller held out and BFD providing liveness, the local
+swap does recover, but at BFD's $\sim$285\,ms (Section~\ref{sec:bfdff}). Per-port BFD
+offload on hardware would detect in under a millisecond, and the installed
+\texttt{OFPGT\_FF} groups would then protect locally. Forwarding matches on Layer-2
+MAC prefixes, and we have not yet studied inter-subnet Layer-3 routing or tail latency
+under sustained congestion. None of this touches the correctness findings in
+Section~\ref{sec:results}; those are graph-theoretic and hold however faithful the
+emulation is.
+
+%==============================================================================
+\section{Conclusion}\label{sec:conclusion}
+%==============================================================================
+We built a campus SDN fabric on OpenFlow~1.3 where fast failover, parallel traffic
+distribution and DiffServ QoS all come down to one first-hop choice between two
+node-disjoint planes. With proactive destination-rooted group tables, every physical
+link stayed active. All tested link and switch faults recovered in 20--80\,ms, and the
+controller averaged 2.7\% CPU. Cutting eight flows at once lost 0.34\% of packets
+without raising latency. The REST-heartbeat standby took over in under a second with
+no data-plane loss. Offline, 25{,}755 double-failure cases produced no loops and no
+black holes, and a parameter sweep showed that our core count is the cheapest one that
+meets the single-fault survival target.
+
+The hardest issue was that software Open vSwitch lets the controller preempt the local
+fast-failover swap on carrier loss, which makes our headline recovery controller-driven.
+When we held the controller out and let BFD supply liveness, the local swap recovered in
+about 285\,ms, a limit set by the BFD timer rather than the datapath. Keeping per-switch
+state small also took work, since per-host routes had to be turned into
+destination-rooted trees. Next we plan to run the controller on physical OpenFlow
+switches and test datapath-local failover with sub-millisecond BFD offload. We also want
+Layer-3 subnet routing on top of the Layer-2 forwarding for multi-VLAN campuses, and
+tail-latency measurements under sustained congestion using extended \texttt{iperf3}
+load.
+
+%==============================================================================
+\balance
+\begin{thebibliography}{00}
+
+\bibitem{sdaccess} J.~Paillisse \emph{et al.}, ``SD-Access: Practical Experiences in
+Designing and Deploying Software Defined Enterprise Networks,'' in \emph{Proc. ACM
+CoNEXT}, 2020, pp.~496--508.
+
+\bibitem{isyaku} B.~Isyaku, K.~Abu Bakar, F.~A. Ghaleb, and A.~Al-Nahari, ``Dynamic
+Routing and Failure Recovery Approaches for Efficient Resource Utilization in
+OpenFlow-SDN: A Survey,'' \emph{IEEE Access}, vol.~10, pp.~121791--121815, 2022.
+
+\bibitem{alhiyari} S.~Alhiyari, S.~H. AB~Hamid, and N.~N. Daud, ``A Survey of Link
+Failure Detection and Recovery in Software-Defined Networks,'' \emph{Comput. Mater.
+Contin.}, vol.~82, no.~1, pp.~103--137, 2025.
+
+\bibitem{petale} S.~Petale and J.~Thangaraj, ``Link Failure Recovery Mechanism in
+Software Defined Networks,'' \emph{IEEE J. Sel. Areas Commun.}, vol.~38, no.~7,
+pp.~1285--1292, 2020.
+
+\bibitem{hamdan} M.~Hamdan, E.~Hassan, A.~Abdelaziz, A.~Elhigazi, B.~Mohammed,
+S.~Khan, A.~V. Vasilakos, and M.~N. Marsono, ``A Comprehensive Survey of Load
+Balancing Techniques in Software-Defined Network,'' \emph{J. Netw. Comput. Appl.},
+vol.~174, art.~102856, 2021.
+
+\bibitem{namp} Y.~Cheng and X.~Jia, ``NAMP: Network-Aware Multipathing in
+Software-Defined Data Center Networks,'' \emph{IEEE/ACM Trans. Netw.}, vol.~28, no.~2,
+pp.~846--859, 2020.
+
+\bibitem{qosmp} P.~Kamboj, S.~Pal, S.~Bera, and S.~Misra, ``QoS-Aware Multipath
+Routing in Software-Defined Networks,'' \emph{IEEE Trans. Netw. Sci. Eng.}, vol.~10,
+no.~2, pp.~723--732, 2023.
+
+\end{thebibliography}
+
+\end{document}

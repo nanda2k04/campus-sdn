@@ -176,23 +176,70 @@ def enable_qos_queues(net, rate_mbps=100):
     info("*** configured HTB QoS queues (low/med/high) on %d switch ports\n" % n)
 
 
-def enable_bfd(net, interval_ms=50):
+def enable_bfd(net, interval_ms=15, settle=20):
     """Enable BFD on every switch<->switch interface so OpenFlow fast-failover
-    group liveness actually tracks link health.  Without this, OVS treats a plain
-    port as 'live' even after the link drops, so FF never switches buckets and
-    recovery falls back to the controller.  With BFD, a watch_port's bucket goes
-    not-live on BFD-down and the datapath fails over locally.  Opt-in via
-    CAMPUS_BFD=1 (interval from CAMPUS_BFD_MS, default 50 ms)."""
+    group liveness tracks link health.  OVS clears a watch_port's OFPPS_LIVE when
+    its BFD session drops, so the FF bucket swaps *locally* (no controller).
+
+    Config matches the van Adrichem (EWSDN 2014) recipe and the baalajivinay
+    Mininet/OVS replication that reaches sub-50 ms datapath-local recovery.  Three
+    bugs in the earlier version are fixed here:
+      * the OVS knob is `bfd:mult`, NOT `bfd:detect_mult` -- OVS silently ignores
+        the latter, so our detect-multiplier was never actually set;
+      * 50-100 ms timers were needlessly slow/flaky.  The replication negotiates
+        reliably at 5-15 ms over veth (1 ms is anomalous), so default is 15 ms;
+      * it slept a fixed 6 s instead of WAITING for negotiation, so the experiment
+        could cut a link before BFD was up.  We now ACTIVELY poll
+        bfd_status:forwarding until every session reports "true" (or `settle` s).
+
+    Detection time is mult x min_rx = 3 x interval.  If ~0 sessions come up,
+    software OVS over veth is not driving FF and recovery stays controller-driven.
+
+    Opt-in via CAMPUS_BFD=1 (interval CAMPUS_BFD_MS, default 15 ms;
+    max wait CAMPUS_BFD_SETTLE, default 20 s)."""
+    import os
+    import time
+    mult = int(os.environ.get("CAMPUS_BFD_MULT", "3"))
+    # CAMPUS_BFD_ONLY scopes BFD to links touching the named node(s) (space/comma
+    # separated).  On a single host one ovs-vswitchd runs every switch's BFD, so
+    # 276 sessions at a tight timer flap under CPU contention; arming BFD on just
+    # the protected uplinks (e.g. the ingress access switch) removes that artifact
+    # and makes datapath-local FF timings repeatable.  Empty = all links (default).
+    only = (os.environ.get("CAMPUS_BFD_ONLY", "") or "").replace(",", " ").split()
+    only_set = set(only) if only else None
     n = 0
     for link in net.links:
+        ends = {link.intf1.node.name, link.intf2.node.name}
+        if only_set and not (ends & only_set):
+            continue
         for intf in (link.intf1, link.intf2):
             if intf.node in net.switches:          # switch-side port only
                 intf.node.cmd(
                     "ovs-vsctl set interface %s bfd:enable=true "
-                    "bfd:min_rx=%d bfd:min_tx=%d" % (intf.name, interval_ms, interval_ms))
+                    "bfd:min_rx=%d bfd:min_tx=%d bfd:mult=%d"
+                    % (intf.name, interval_ms, interval_ms, mult))
                 n += 1
-    info("*** enabled BFD on %d switch interfaces (interval %dms) for FF liveness\n"
-         % (n, interval_ms))
+    # In Mininet all OVS switches share one ovs-vswitchd/ovsdb, so a single
+    # `list interface` on any switch reports every interface's BFD status.
+    probe = net.switches[0]
+    scope = ("links touching {%s}" % ",".join(sorted(only_set))) if only_set else "all switch links"
+    info("*** enabled BFD on %d switch interfaces (min_rx=min_tx=%dms, mult=%d; %s); "
+         "polling bfd_status:forwarding (up to %ds)...\n"
+         % (n, interval_ms, mult, scope, settle))
+    up = 0
+    deadline = time.time() + settle
+    while time.time() < deadline:
+        out = probe.cmd(
+            "ovs-vsctl --columns=bfd_status list interface 2>/dev/null") or ""
+        up = out.count('forwarding="true"')
+        if up >= n:
+            break
+        time.sleep(1)
+    info("*** BFD sessions forwarding=true: %d / %d interfaces%s\n"
+         % (up, n, "" if up >= n else
+            ("  <-- only %d up; cut a link whose BOTH ends report up" % up if up
+             else "  <-- NONE up: FF has no liveness signal, "
+                  "recovery stays controller-driven")))
 
 
 def warmup_learn(net, settle=4):
@@ -402,7 +449,8 @@ def main():
     ap.add_argument("--test",
                     choices=["cli", "dump", "conn", "pingall", "discover",
                              "failover", "reroute", "experiments", "eval",
-                             "scale", "proof", "demo", "congest", "bench", "none"],
+                             "scale", "proof", "demo", "congest", "bench", "ffbfd",
+                             "none"],
                     default="cli",
                     help="cli=interactive; dump=build+print+stop; "
                          "conn=representative connectivity pings; "
@@ -416,7 +464,8 @@ def main():
     net, topo = make_net(args)
     net.start()
     if os.environ.get("CAMPUS_BFD") == "1":
-        enable_bfd(net, int(os.environ.get("CAMPUS_BFD_MS", "50")))
+        enable_bfd(net, int(os.environ.get("CAMPUS_BFD_MS", "15")),
+                   int(os.environ.get("CAMPUS_BFD_SETTLE", "20")))
     if os.environ.get("CAMPUS_QOS_QUEUES") == "1":
         enable_qos_queues(net, float(os.environ.get("CAMPUS_BW", "100") or 100))
     if args.test not in ("dump", "none"):    # these run without a controller
@@ -463,6 +512,11 @@ def main():
                 time.sleep(8)
                 import failover_bench
                 failover_bench.run_bench(net, topo)
+        elif args.test == "ffbfd":
+            if net.waitConnected(timeout=40):
+                time.sleep(8)
+                import ff_bfd_bench
+                ff_bfd_bench.run_bench(net, topo)
         elif args.test == "proof":
             if net.waitConnected(timeout=40):
                 time.sleep(8)

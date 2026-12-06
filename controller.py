@@ -123,6 +123,12 @@ class CampusController(app_manager.RyuApp):
         # OVS priority queue (needs queues configured on ports by topology.py).
         self.enable_dpi = os.environ.get("CAMPUS_DPI") == "1"
         self.enable_queues = os.environ.get("CAMPUS_QOS_QUEUES") == "1"
+        # CAMPUS_NO_REROUTE=1: the controller does NOT recompute/reinstall on a
+        # link failure.  This ISOLATES the datapath fast-failover path: the FF
+        # group's local bucket swap (driven by watch_port/BFD liveness) becomes
+        # the ONLY recovery mechanism, so we can measure it without the controller
+        # racing ahead and rewriting the flow.  Off for normal operation.
+        self.no_reroute = os.environ.get("CAMPUS_NO_REROUTE") == "1"
         self.link_cap = float(os.environ.get("CAMPUS_BW", "0") or 0)
         self.balancer = qos.PlaneBalancer(self.model)
         # per access switch: which uplink port reaches each plane, and the dist
@@ -746,6 +752,9 @@ class CampusController(app_manager.RyuApp):
         """Recompute every installed destination over the live graph and
         reinstall only the switches whose forwarding changed."""
         if not self.ha_active:               # passive backup does not reroute
+            return
+        if self.no_reroute:                  # isolation mode: let the datapath
+            self.ev("REROUTE_SUPPRESSED", reason=reason)   # FF group recover alone
             return
         gid_of = self.access_gid
         for access in list(self.installed_dests):

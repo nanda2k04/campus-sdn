@@ -19,6 +19,9 @@ cd "$(dirname "$0")"
 P1=6653; A1=8080; P2=6654; A2=8081
 export CAMPUS_PODS=6 CAMPUS_ACCESS_PER_POD=6 CAMPUS_HOSTS_PER_ACCESS=2 CAMPUS_CORES=4
 export CAMPUS_FF=1 CAMPUS_HA=1 CAMPUS_PORT2=$P2
+# Heartbeat config the paper reports (300 ms poll, 3-miss threshold). Override by
+# exporting CAMPUS_HB_MS / CAMPUS_HB_MISSES before running this script.
+export CAMPUS_HB_MS="${CAMPUS_HB_MS:-300}" CAMPUS_HB_MISSES="${CAMPUS_HB_MISSES:-3}"
 
 echo "[ha] cleaning stale state"; mn -c >/dev/null 2>&1
 
